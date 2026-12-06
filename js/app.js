@@ -3,6 +3,7 @@
 const D = window.DTLA, $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money = n => '$' + n.toFixed(2);
+const isrc = p => /^(https?:)?\/\//.test(p) ? p : 'img/' + p;
 const fromPrice = it => { const g = (it.groups||[]).find(g => g.name === 'Size'); return g ? Math.min(...g.choices.map(c => c.p)) : it.price; };
 const priceLabel = it => { const g = (it.groups||[]).find(g => g.name === 'Size'); return g ? money(fromPrice(it)) + '+' : money(it.price); };
 const allItems = D.categories.flatMap(c => c.items.map(i => ({...i, cat:c})));
@@ -35,17 +36,17 @@ if ($('#tabs')) {
 $('#tabs').innerHTML = D.categories.map((c,i) => `<button type="button" data-cat="${c.id}" aria-pressed="${i===0}">${esc(c.short || c.name)}</button>`).join('');
 const m0 = n => money(n).replace('.00', '');
 const sizeLine = it => { const g = (it.groups||[]).find(g => g.name === 'Size'); return g ? g.choices.map(c => m0(c.p)).join(' / ') : m0(it.price) + (it.plus ? '+' : ''); };
-const thumb = it => it.img ? `<img src="img/${it.img}" alt="" loading="lazy">` : `<span class="ph" aria-hidden="true"><img src="img/logo.png" alt="" loading="lazy"></span>`;
+const thumb = it => it.img ? `<img src="${isrc(it.img)}" alt="" loading="lazy">` : `<span class="ph" aria-hidden="true"><img src="img/logo.png" alt="" loading="lazy"></span>`;
 const row = (it, c) => `
-      <button class="item row" type="button" data-id="${it.id}" aria-label="${esc(it.name)}, ${sizeLine(it)}. Add to order">
+      <button class="item row${it.soldout ? ' soldout' : ''}" type="button" data-id="${it.id}" ${it.soldout ? 'disabled' : ''} aria-label="${esc(it.name)}, ${sizeLine(it)}. ${it.soldout ? 'Sold out today' : 'Add to order'}">
         ${thumb(it)}
-        <span class="t"><span class="l"><b>${esc(it.name)}</b><i class="dots"></i><span class="p">${sizeLine(it)}</span></span>${it.desc ? `<small>${esc(it.desc)}</small>` : ''}${it.sig ? '<span class="tag">Fan favorite</span>' : ''}</span>
+        <span class="t"><span class="l"><b>${esc(it.name)}</b><i class="dots"></i><span class="p">${sizeLine(it)}</span></span>${it.desc ? `<small>${esc(it.desc)}</small>` : ''}${it.soldout ? '<span class="tag out">Sold out today</span>' : it.sig ? '<span class="tag">Fan favorite</span>' : ''}</span>
       </button>`;
 const head = c => `<div class="cathead"><h3>${esc(c.name)}</h3>${c.note ? `<p>${esc(c.note)}</p>` : ''}${c.lunch && !lunchNow ? '<span class="tag">+$3 outside 11–3</span>' : ''}</div>`;
 const lunchCols = c => { const by = {}; for (const it of c.items) (by[it.price] = by[it.price] || []).push(it);
-  return `<div class="lcols">${Object.keys(by).sort((a,b)=>a-b).map(p => `<div class="lcol"><h4>${money(+p)}</h4>${by[p].map(it => `<button class="item" type="button" data-id="${it.id}"><span>${esc(it.name)}</span><em>Add +</em></button>`).join('')}</div>`).join('')}</div>`; };
+  return `<div class="lcols">${Object.keys(by).sort((a,b)=>a-b).map(p => `<div class="lcol"><h4>${money(+p)}</h4>${by[p].map(it => `<button class="item${it.soldout ? ' soldout' : ''}" type="button" data-id="${it.id}" ${it.soldout ? 'disabled' : ''}><span>${esc(it.name)}</span><em>${it.soldout ? 'Sold out' : 'Add +'}</em></button>`).join('')}</div>`).join('')}</div>`; };
 const feature = c => { const top = c.items[0], g = top.groups.find(g => g.name === 'Size');
-  return `<div class="fbox"><img src="img/${top.img}" alt="${esc(top.name)}" loading="lazy"><div>
+  return `<div class="fbox"><img src="${isrc(top.img)}" alt="${esc(top.name)}" loading="lazy"><div>
       <div class="eyebrow">Since 1968 · the only hot tamale shop in Las Vegas</div><h3>${esc(c.name)}</h3><p>${esc(c.note)}</p>
       <div class="bundles">${g.choices.map(ch => `<span><b>${parseInt(ch.n)}</b><small>for</small><em>${money(ch.p).replace('.00','')}</em></span>`).join('')}</div>
       <button class="btn item" type="button" data-id="${top.id}">Choose your tamales</button></div></div>
@@ -70,7 +71,7 @@ document.querySelectorAll('.cat').forEach(c => io.observe(c));
 /* ---------- order bag ---------- */
 let bag = []; try { bag = JSON.parse(localStorage.getItem('dtla-bag') || '[]'); } catch(e) {}
 const save = () => { try { localStorage.setItem('dtla-bag', JSON.stringify(bag)); } catch(e) {} };
-const lunchUp = it => it.lunch && !lunchNow ? 3 : 0;
+const lunchUp = it => it.lunch && !lunchNow ? ((D.lunch && D.lunch.up != null) ? +D.lunch.up : 3) : 0;
 
 function openSheet(el){ el.classList.add('on'); el.setAttribute('aria-hidden','false'); $('#scrim').classList.add('on'); }
 function closeAll(){ for (const el of [$('#bag'), $('#opt')]) { el.classList.remove('on'); el.setAttribute('aria-hidden','true'); } $('#scrim').classList.remove('on'); }
@@ -78,13 +79,13 @@ $('#scrim').onclick = closeAll;
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAll(); });
 
 function openItem(id){
-  const it = byId(id); if (!it) return;
+  const it = byId(id); if (!it || it.soldout) return;
   let qty = 1;
   const groups = it.groups || [];
   $('#opt').innerHTML = `
     <div class="sh"><h3 id="optTitle">${esc(it.name)}</h3><button class="x" type="button" data-close aria-label="Close">×</button></div>
     <form class="sb" id="optForm">
-      ${it.img ? `<img class="optimg" src="img/${it.img}" alt="">` : ''}
+      ${it.img ? `<img class="optimg" src="${isrc(it.img)}" alt="">` : ''}
       ${it.desc ? `<p class="muted" style="margin-top:0">${esc(it.desc)}</p>` : ''}
       ${groups.map((g,gi) => `<fieldset data-g="${gi}"><legend>${esc(g.name)} ${g.req ? '<small>required</small>' : '<small>optional</small>'}${g.type==='pick' ? `<small>· pick ${g.count}</small>` : ''}</legend><div class="ch">
         ${g.choices.map((c,ci) => `<label><input type="${g.type==='one' ? 'radio' : 'checkbox'}" name="g${gi}" value="${ci}" ${g.type==='one' && g.name==='Size' && ci===0 ? 'checked' : ''}>${esc(c.n)}${c.p != null && g.name!=='Size' ? ` <span class="muted">+${money(c.p)}</span>` : c.p != null ? ` <span class="muted">${money(c.p)}</span>` : ''}</label>`).join('')}
@@ -110,14 +111,15 @@ function openItem(id){
   $('#qp').onclick = () => { qty = Math.min(50, qty+1); upd(); };
   $('#opt [data-close]').onclick = closeAll;
   $('#addBtn').onclick = () => {
-    const opts = [];
+    const opts = [], picks = [];
     for (const [gi,g] of groups.entries()) {
       const ch = [...form.querySelectorAll(`[name=g${gi}]:checked`)].map(i => g.choices[+i.value]);
       if (g.req && (g.type==='pick' ? ch.length !== g.count : !ch.length)) { const e = $('#optErr'); e.hidden = false; e.textContent = `Please choose ${g.type==='pick' ? g.count + ' for' : ''} "${g.name}".`; form.querySelector(`[data-g="${gi}"]`).scrollIntoView({block:'center'}); return; }
+      if (ch.length) picks.push({ group: g.name, group_key: g.key, choices: ch.map(c => c.n) });
       if (ch.length) opts.push(g.name === 'Size' ? ch[0].n : g.name.replace(/^Choose.*/,'Sides') + ': ' + ch.map(c=>c.n).join(', '));
     }
     if (lunchUp(it)) opts.push('After lunch hours (+$3)');
-    bag.push({ id: it.id, name: it.name, opts, note: form.note.value.trim(), qty, each: calc() });
+    bag.push({ id: it.id, name: it.name, opts, picks, note: form.note.value.trim(), qty, each: calc() });
     save(); renderBag(); closeAll(); bump();
   };
   upd(); openSheet($('#opt'));
@@ -127,8 +129,8 @@ document.addEventListener('click', e => { const t = e.target.closest('.item, .si
 $('#sigGrid')?.addEventListener('keydown', e => { if ((e.key==='Enter'||e.key===' ') && e.target.dataset.id) { e.preventDefault(); openItem(e.target.dataset.id); } });
 
 const subtotal = () => bag.reduce((a,l) => a + l.each*l.qty, 0);
-const TAX = 0.08375; // Clark County sales tax; confirm with owner
-const DELIVERY = { fee: 5, min: 20, radius: '5 miles' }; // placeholders: confirm fee, minimum and area with the owner
+const TAX = D.tax != null ? +D.tax : 0.08375; // from Base44 Settings (fallback: Clark County rate)
+const DELIVERY = { fee: 5, min: 20, radius: '5 miles', ...(D.delivery || {}) }; // from Base44 Settings
 let mode = 'pickup';
 function bump(){ const n = bag.reduce((a,l)=>a+l.qty,0); $('#bagCount').textContent = n; $('#floatTot').textContent = money(subtotal()); $('#floatBag').classList.toggle('on', n>0 && !$('#bag').classList.contains('on')); }
 const slots = () => { const out = []; const h = D.hours[today]; if (!h) return out; const start = Math.max(hr + 0.5, h[0] + 0.5); for (let t = Math.ceil(start*4)/4; t <= h[1]-0.5; t += 0.25) { const H = Math.floor(t), M = Math.round((t-H)*60); out.push(`${(H%12)||12}:${String(M).padStart(2,'0')} ${H<12?'AM':'PM'}`); } return out; };
@@ -216,6 +218,7 @@ function renderBag(step){
     const f = el.querySelector('#checkout'), err = el.querySelector('#coErr');
     const bad = (t, inp) => { err.hidden = false; err.textContent = t; if (inp) inp.focus(); else err.scrollIntoView({block:'center'}); };
     const phone = f.phone.value.replace(/\D/g,'');
+    if (D.ordering === false) return bad(D.closedReason || 'Online ordering is paused right now. Please call us at (702) 623-6696.');
     if (!f.name.value.trim()) return bad('Please add your name.', f.name);
     if (phone.length < 10) return bad('Please add a 10-digit mobile number so we can text you.', f.phone);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.value.trim())) return bad('Please add your email so we can send your receipt.', f.email);
@@ -229,9 +232,46 @@ function renderBag(step){
       mode, when: f.time.value, where: mode === 'delivery' ? `${f.addr.value.trim()}${f.apt.value.trim() ? ', ' + f.apt.value.trim() : ''}, ${f.zip.value.trim()}` : '',
       dnote: mode === 'delivery' ? f.dnote.value.trim() : '', sms: f.sms.checked, lines: bag.map(l => ({...l})), sub: s, tax, fee: mode==='delivery' ? DELIVERY.fee : 0, total: totalNow(), pay: payWith,
     };
-    if (payWith === 'later') return finishOrder(order, 'due');
-    payStep(order);
+    const go = () => payWith === 'later' ? finishOrder(order, 'due') : payStep(order);
+    pb.disabled = true; const label = pb.textContent; pb.textContent = 'Sending your order…';
+    placeRemote(order).then(res => {
+      if (res.error) { pb.disabled = false; pb.textContent = label; return bad(res.error); }
+      go();
+    });
   };
+}
+
+/* ---------- send the order to the Base44 back office ----------
+   Base44 re-checks the menu, hours and prices and returns the real order number and totals.
+   If Base44 can't be reached, the demo keeps going (email receipt only) so a customer is never stuck. */
+const PAY_IDS = { later: 'pay_later' };
+async function placeRemote(o){
+  if (!window.B44_API) return {};
+  const payload = {
+    customer_name: o.name, phone: o.phone, email: o.email, sms_opt_in: !!o.sms,
+    type: o.mode, requested_time: o.when,
+    address: o.mode === 'delivery' ? $('#checkout').addr.value.trim() : '', apt: o.mode === 'delivery' ? $('#checkout').apt.value.trim() : '',
+    zip: o.mode === 'delivery' ? $('#checkout').zip.value.trim() : '', delivery_notes: o.dnote,
+    payment_method: PAY_IDS[o.pay] || o.pay, demo: PAY_DEMO,
+    items: o.lines.map(l => ({ item_key: l.id, name: l.name, qty: l.qty, options: l.picks || [], option_labels: l.opts, note: l.note, unit_price: l.each })),
+    client_totals: { subtotal: o.sub, tax: o.tax, delivery_fee: o.fee, total: o.total },
+  };
+  try {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 12000);
+    const r = await fetch(B44_API + '/api/public/order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), signal: ctl.signal });
+    clearTimeout(t);
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      if (r.status >= 500) { console.warn('Order service error, continuing in demo mode', r.status, j); return {}; }
+      return { error: j.error || "Sorry, we couldn't place that order. Please call us at (702) 623-6696." };
+    }
+    const ord = j.order || j;
+    const num = ord.order_number ?? ord.orderNumber ?? ord.number;
+    if (num != null) o.num = num;
+    for (const [k, f] of [['sub','subtotal'],['tax','tax'],['fee','delivery_fee'],['total','total']]) if (typeof ord[f] === 'number') o[k] = ord[f];
+    o.remote = true;
+    return { ok: true };
+  } catch (e) { console.warn('Order service unreachable, continuing in demo mode', e); return {}; }
 }
 
 /* the payment screen (demo stand-in for Stripe / Zelle) */
@@ -426,6 +466,21 @@ if (!reduce && 'IntersectionObserver' in window) {
   // the fan-favorite cards are added by script before this runs, so they're included above
 }
 
+/* ---------- announcement banner from Base44 Settings ---------- */
+if (window.DTLA && DTLA.banner) { const b = document.createElement('div'); b.className = 'annbar'; b.setAttribute('role', 'status'); b.textContent = DTLA.banner; document.body.prepend(b); }
+
+/* ---------- forms -> Base44 back office (FormSubmit email kept as a backup) ---------- */
+async function toBase44(path, data){
+  if (!window.B44_API) return 'skip';
+  try {
+    const r = await fetch(B44_API + '/api/public/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+    if (r.ok) return 'ok';
+    const j = await r.json().catch(() => ({}));
+    if (r.status < 500 && j.error) return { error: j.error };
+  } catch (e) { console.warn('Base44 ' + path + ' unreachable', e); }
+  return 'skip';
+}
+
 /* ---------- catering form -> email (FormSubmit) ---------- */
 const FORM_EMAIL = 'triusmarketing2022@gmail.com'; // TESTING ONLY: switch to Joy's address before launch
 const cf = $('#catForm');
@@ -438,6 +493,9 @@ if (cf) cf.addEventListener('submit', async e => {
   if (cf.phone.value.replace(/\D/g, '').length < 10) { say('Please add a 10-digit phone number so we can call you back.', 1); cf.phone.focus(); return; }
   const data = Object.fromEntries(new FormData(cf)); delete data._honey;
   btn.disabled = true; say('Sending…');
+  const live = await toBase44('catering', { name: data.name, phone: data.phone, event_date: data.date || '', guests: data.guests || '', details: data.msg || '' });
+  if (live === 'ok') { cf.reset(); say("Thanks! We got your request and we'll call you with a quote."); btn.disabled = false; return; }
+  if (live.error) { say(live.error, 1); btn.disabled = false; return; }
   try {
     const r = await fetch('https://formsubmit.co/ajax/' + encodeURIComponent(FORM_EMAIL), {
       method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -464,6 +522,9 @@ if (ctf) ctf.addEventListener('submit', async e => {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ctf.email.value.trim())) { say('Please add a valid email so we can reply.', 1); ctf.email.focus(); return; }
   if (ctf.msg.value.trim().length < 2) { say('Please write a short message.', 1); ctf.msg.focus(); return; }
   btn.disabled = true; say('Sending…');
+  const live = await toBase44('contact', { name: ctf.name.value.trim(), phone: ctf.phone.value.trim(), email: ctf.email.value.trim(), message: ctf.msg.value.trim() });
+  if (live === 'ok') { ctf.reset(); say("Thanks! Your message was sent. We'll get back to you soon."); btn.disabled = false; return; }
+  if (live.error) { say(live.error, 1); btn.disabled = false; return; }
   try {
     const r = await fetch('https://formsubmit.co/ajax/' + encodeURIComponent(FORM_EMAIL), {
       method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },

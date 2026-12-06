@@ -49,7 +49,7 @@ const feature = c => { const top = c.items[0], g = top.groups.find(g => g.name =
   return `<div class="fbox"><img src="${isrc(top.img)}" alt="${esc(top.name)}" loading="lazy"><div>
       <div class="eyebrow">Since 1968 · the only hot tamale shop in Las Vegas</div><h3>${esc(c.name)}</h3><p>${esc(c.note)}</p>
       <div class="bundles">${g.choices.map(ch => `<span><b>${parseInt(ch.n)}</b><small>for</small><em>${money(ch.p).replace('.00','')}</em></span>`).join('')}</div>
-      <button class="btn item" type="button" data-id="${top.id}">Choose your tamales</button></div></div>
+      ${top.soldout ? `<span class="tag out big">Sold out today</span>` : `<button class="btn item" type="button" data-id="${top.id}">Choose your tamales</button>`}</div></div>
     <div class="rows">${c.items.slice(1).map(it => row(it, c)).join('')}</div>`; };
 $('#cats').innerHTML = D.categories.map(c => `
   <div class="cat${c.box ? ' ' + c.box : ''}${c.compact ? ' compact' : ''}" id="cat-${c.id}">

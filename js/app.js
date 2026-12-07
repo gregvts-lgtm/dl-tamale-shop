@@ -258,7 +258,7 @@ async function placeRemote(o){
     address: o.mode === 'delivery' ? $('#checkout').addr.value.trim() : '', apt: o.mode === 'delivery' ? $('#checkout').apt.value.trim() : '',
     zip: o.mode === 'delivery' ? $('#checkout').zip.value.trim() : '', delivery_notes: o.dnote,
     payment_method: PAY_IDS[o.pay] || o.pay, demo: PAY_DEMO,
-    items: o.lines.map(l => ({ item_key: l.id, name: l.name, qty: l.qty, options: l.picks || [], option_labels: l.opts, note: l.note, unit_price: l.each })),
+    items: o.lines.map(l => ({ item_key: l.id, name: l.name, qty: l.qty, options: (l.picks || []).flatMap(p => p.choices.map(name => ({ group_key: p.group_key, group: p.group, name }))), option_labels: l.opts, note: l.note, unit_price: l.each })),
     client_totals: { subtotal: o.sub, tax: o.tax, delivery_fee: o.fee, total: o.total },
   };
   try {

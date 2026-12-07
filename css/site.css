@@ -247,6 +247,16 @@ legend small{color:var(--mute);font-weight:400}
 .muted{color:var(--mute);font-size:14px}
 .err{color:#ff9d7a;font-size:14px}
 .confirm{text-align:center;padding:10px 0}
+#thanks{left:50%;top:50%;width:min(520px,94vw);max-height:92vh;transform:translate(-50%,-46%) scale(.96);opacity:0;pointer-events:none;visibility:hidden;border-radius:22px;transition:.3s}
+#thanks.on{transform:translate(-50%,-50%);opacity:1;pointer-events:auto;visibility:visible}
+#thanks .sh{border-bottom:0;padding-bottom:0}
+.tick{width:76px;height:76px;margin:0 auto 12px;border-radius:50%;display:grid;place-items:center;background:#1f7a3a;color:#fff;box-shadow:0 0 0 8px rgba(31,122,58,.22);animation:pop .45s cubic-bezier(.2,1.4,.4,1)}
+.tick svg{width:42px;height:42px}
+@keyframes pop{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
+.thx{font-size:clamp(26px,5vw,32px);margin:0 0 8px}
+.coalert{margin:0;padding:10px 14px;border-radius:12px;background:#3a0d08;border:1px solid #e10600;color:#ffd7d2;font-size:15px;line-height:1.45}
+.coalert.closed{margin-top:14px;background:#2a1a06;border-color:var(--gold);color:var(--ink)}.coalert a{color:var(--gold2)}
+#placeBtn[disabled]{opacity:.55;cursor:not-allowed}
 .confirm .num{font:800 54px/1 "Playfair Display",serif;color:var(--gold);margin:10px 0}
 .steps{display:flex;justify-content:space-between;margin:22px 0 6px;position:relative}
 .steps::before{content:"";position:absolute;left:8%;right:8%;top:15px;height:2px;background:#2a241b}

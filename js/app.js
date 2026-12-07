@@ -74,7 +74,7 @@ const save = () => { try { localStorage.setItem('dtla-bag', JSON.stringify(bag))
 const lunchUp = it => it.lunch && !lunchNow ? ((D.lunch && D.lunch.up != null) ? +D.lunch.up : 3) : 0;
 
 function openSheet(el){ el.classList.add('on'); el.setAttribute('aria-hidden','false'); $('#scrim').classList.add('on'); }
-function closeAll(){ for (const el of [$('#bag'), $('#opt')]) { el.classList.remove('on'); el.setAttribute('aria-hidden','true'); } $('#scrim').classList.remove('on'); }
+function closeAll(){ for (const el of [$('#bag'), $('#opt'), $('#thanks')]) { el.classList.remove('on'); el.setAttribute('aria-hidden','true'); } $('#scrim').classList.remove('on'); }
 $('#scrim').onclick = closeAll;
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAll(); });
 
@@ -152,6 +152,7 @@ const PAY = [
   { id:'later',    name:'', sub:'Cash, card or Cash App at the shop', badge:'<span class="pb later">PAY<br>LATER</span>' },
 ];
 let payWith = 'card';
+const closedNow = () => D.ordering === false || D.isOpen === false;
 const laterName = () => mode === 'delivery' ? 'Pay on delivery' : 'Pay at pickup';
 const payName = id => id === 'later' ? laterName() : PAY.find(p => p.id === id).name;
 
@@ -172,6 +173,7 @@ function renderBag(step){
         ${l.opts.length ? `<small>${l.opts.map(esc).join(' · ')}</small>` : ''}${l.note ? `<small>Note: ${esc(l.note)}</small>` : ''}
         <div class="acts"><button class="lnk" data-dec="${i}">−1</button><button class="lnk" data-inc="${i}">+1</button><button class="lnk" data-rm="${i}">Remove</button></div></div>`).join('')
       : '<p class="muted">Your bag is empty. Pick something good from the menu.</p>'}
+      ${bag.length && closedNow() ? `<p class="coalert closed"><b>We're not taking online orders right now.</b> ${esc(D.closedReason || '')} Call us at <a href="tel:+17026236696">(702) 623-6696</a>.</p>` : ''}
       ${bag.length ? `<form id="checkout" class="form" style="margin-top:18px" novalidate>
         <div class="mode" role="radiogroup" aria-label="Pickup or delivery">
           <label><input type="radio" name="mode" value="pickup" ${mode==='pickup'?'checked':''}>Pickup</label>
@@ -194,7 +196,8 @@ function renderBag(step){
       </form>` : ''}
     </div>
     ${bag.length ? `<div class="sf"><div class="tot"><span>Subtotal</span><span>${money(s)}</span></div><div class="tot muted"><span>Est. tax</span><span>${money(tax)}</span></div><div class="tot muted" id="feeRow" ${mode==='delivery'?'':'hidden'}><span>Delivery fee</span><span>${money(DELIVERY.fee)}</span></div><div class="tot big"><span>Total</span><span id="dueAmt">${money(totalNow())}</span></div>
-      <button class="btn" type="button" id="placeBtn" style="justify-content:center">${btnText()}</button></div>` : ''}`;
+      <p class="coalert" id="coMsg" role="alert" hidden></p>
+      <button class="btn" type="button" id="placeBtn" style="justify-content:center" ${closedNow() ? 'disabled' : ''}>${closedNow() ? 'Online ordering is closed' : btnText()}</button></div>` : ''}`;
   el.querySelector('[data-close]').onclick = closeAll;
   el.querySelectorAll('[data-rm],[data-inc],[data-dec]').forEach(b => b.onclick = () => {
     const i = +(b.dataset.rm ?? b.dataset.inc ?? b.dataset.dec);
@@ -216,7 +219,9 @@ function renderBag(step){
   const pb = el.querySelector('#placeBtn');
   if (pb) pb.onclick = () => {
     const f = el.querySelector('#checkout'), err = el.querySelector('#coErr');
-    const bad = (t, inp) => { err.hidden = false; err.textContent = t; if (inp) inp.focus(); else err.scrollIntoView({block:'center'}); };
+    const msg = el.querySelector('#coMsg');
+    const bad = (t, inp) => { err.hidden = false; err.textContent = t; msg.hidden = false; msg.textContent = t; if (inp) inp.focus({preventScroll:false}); };
+    msg.hidden = true;
     const phone = f.phone.value.replace(/\D/g,'');
     if (D.ordering === false) return bad(D.closedReason || 'Online ordering is paused right now. Please call us at (702) 623-6696.');
     if (!f.name.value.trim()) return bad('Please add your name.', f.name);
@@ -344,12 +349,15 @@ async function sendOrderEmail(o, status){
 }
 
 function finishOrder(o, kind){
-  const el = $('#bag');
+  closeAll(); renderBag();
+  const el = $('#thanks');
   const status = kind === 'paid' ? `Paid${PAY_DEMO ? ' (demo)' : ''}` : kind === 'zelle' ? 'Waiting for Zelle payment' : (o.mode === 'delivery' ? 'Due on delivery' : 'Due at pickup');
   bag = []; save(); bump();
   const first = esc(o.name.split(' ')[0]);
-  el.innerHTML = `<div class="sh"><h3>${kind === 'paid' ? 'Payment received' : 'Order placed'}</h3><button class="x" type="button" data-close aria-label="Close">×</button></div>
-    <div class="sb confirm"><p class="muted" style="margin:0">Thanks, ${first}! Your order number is</p><div class="num">#${o.num}</div>
+  el.innerHTML = `<div class="sh"><span></span><button class="x" type="button" data-close aria-label="Close">×</button></div>
+    <div class="sb confirm"><div class="tick" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <h3 id="thanksTitle" class="thx">Thank you for your order!</h3>
+    <p class="muted" style="margin:0">${kind === 'paid' ? 'Your payment went through.' : 'Your order is in.'} Your order number is</p><div class="num">#${o.num}</div>
     <p>${o.where ? `Delivering to: <b>${esc(o.where)}</b><br>Delivery: <b>${esc(o.when)}</b>` : `Pickup: <b>${esc(o.when)}</b>`}<br>${kind === 'paid' ? `Paid with ${esc(payName(o.pay))}: <b>${money(o.total)}</b>` : kind === 'zelle' ? `Zelle to ${ZELLE_TO}: <b>${money(o.total)}</b><br><span class="muted">Memo: Order #${o.num}. We start cooking once it arrives.</span>` : `${o.mode === 'delivery' ? 'Pay the driver' : 'Pay at the counter'}: <b>${money(o.total)}</b>`}</p>
     <div class="steps"><div class="done"><i></i>Received</div><div><i></i>Cooking</div>${o.where ? '<div><i></i>On the way</div><div><i></i>Delivered</div>' : '<div><i></i>Ready</div><div><i></i>Picked up</div>'}</div>
     <div class="receipt"><b>Receipt</b>${o.lines.map(l => `<div><span>${l.qty} × ${esc(l.name)}</span><span>${money(l.each*l.qty)}</span></div>`).join('')}
@@ -357,8 +365,11 @@ function finishOrder(o, kind){
       <div class="rt"><span><b>Total</b></span><span><b>${money(o.total)}</b></span></div><div><span>${esc(payName(o.pay))}</span><span>${esc(status)}</span></div></div>
     ${o.sms ? (() => { const t = smsTexts(o, kind); return `<div class="sms" aria-label="Text message preview"><div class="smshead"><span>Text message${PAY_DEMO ? ' preview' : ''}</span><small>to ${esc(o.phone)}</small></div><div class="bub">${esc(t[0])}</div><div class="bub later"><small>Later, when the order is ${o.mode === 'delivery' ? 'out for delivery' : 'ready'}:</small>${esc(t[1])}</div>${PAY_DEMO ? '<p class="smsnote">Demo: texts are shown here, not sent.</p>' : ''}</div>`; })() : ''}
     <p class="muted" id="mailNote">Sending your receipt to ${esc(o.email)}…</p>
-    <p class="muted">We'll text you ${o.where ? 'when the driver is on the way' : 'when it\'s ready'}.</p></div>`;
-  el.querySelector('[data-close]').onclick = closeAll;
+    <p class="muted">We'll text you ${o.where ? 'when the driver is on the way' : 'when it\'s ready'}.</p></div>
+    <div class="sf"><button class="btn" type="button" data-close style="justify-content:center">Done</button></div>`;
+  el.querySelectorAll('[data-close]').forEach(b => b.onclick = closeAll);
+  openSheet(el); el.scrollTop = 0; const sb = el.querySelector('.sb'); if (sb) sb.scrollTop = 0;
+  setTimeout(() => el.querySelector('.sf .btn').focus(), 60);
   sendOrderEmail(o, status).then(r => { const n = $('#mailNote'); if (n) n.textContent = r === 'skip' ? 'Demo: email receipts are sent from the live site.' : `Receipt sent to ${o.email}. Check your inbox (and spam folder).`; })
     .catch(e => { console.warn('Order email failed:', e); const n = $('#mailNote'); if (n) n.textContent = "We couldn't email your receipt, but your order number is above. Call (702) 623-6696 with any questions."; });
 }

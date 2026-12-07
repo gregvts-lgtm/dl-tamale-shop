@@ -502,16 +502,17 @@ if (cf) cf.addEventListener('submit', async e => {
   if (cf._honey.value) return;
   if (cf.name.value.trim().length < 2) { say('Please add your name.', 1); cf.name.focus(); return; }
   if (cf.phone.value.replace(/\D/g, '').length < 10) { say('Please add a 10-digit phone number so we can call you back.', 1); cf.phone.focus(); return; }
-  const data = Object.fromEntries(new FormData(cf)); delete data._honey;
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cf.email.value.trim())) { say('Please add a valid email so we can send your quote.', 1); cf.email.focus(); return; }
+  const data = Object.fromEntries(new FormData(cf)); delete data._honey; data.email = data.email.trim();
   btn.disabled = true; say('Sending…');
-  const live = await toBase44('catering', { name: data.name, phone: data.phone, event_date: data.date || '', guests: data.guests || '', details: data.msg || '' });
+  const live = await toBase44('catering', { name: data.name, phone: data.phone, email: data.email, event_date: data.date || '', guests: data.guests || '', details: data.msg || '' });
   if (live === 'ok') { cf.reset(); say("Thanks! We got your request and we'll call you with a quote."); btn.disabled = false; return; }
   if (live.error) { say(live.error, 1); btn.disabled = false; return; }
   try {
     const r = await fetch('https://formsubmit.co/ajax/' + encodeURIComponent(FORM_EMAIL), {
       method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ _subject: 'Catering request from the website', _template: 'table', _captcha: 'false',
-        Name: data.name, Phone: data.phone, 'Event date': data.date || '-', Guests: data.guests || '-', Details: data.msg || '-' })
+      body: JSON.stringify({ _subject: 'Catering request from the website', _template: 'table', _captcha: 'false', _replyto: data.email,
+        Name: data.name, Phone: data.phone, Email: data.email, 'Event date': data.date || '-', Guests: data.guests || '-', Details: data.msg || '-' })
     });
     const j = await r.json().catch(() => ({}));
     if (!r.ok || j.success === false || j.success === 'false') throw new Error(j.message || r.status);

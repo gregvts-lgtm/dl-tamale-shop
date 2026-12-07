@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="img/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,800;1,600&family=Outfit:wght@400;500;600&family=Permanent+Marker&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/site.css?v=23">
+<link rel="stylesheet" href="css/site.css?v=24">
 <link rel="preload" as="image" href="frames/d/f_001.webp" media="(min-width: 761px)">
 <link rel="preload" as="image" href="frames/m/f_001.webp" media="(max-width: 760px)">
 </head>
@@ -130,6 +130,7 @@
       <form class="form" id="catForm" novalidate>
         <input type="text" name="_honey" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">
         <div class="row"><label>Name<input name="name" required autocomplete="name"></label><label>Phone<input name="phone" required type="tel" autocomplete="tel"></label></div>
+        <label>Email<input name="email" required type="email" autocomplete="email" placeholder="you@example.com"></label>
         <div class="row"><label>Event date<input name="date" type="date"></label><label>Guests<input name="guests" type="number" min="1" inputmode="numeric"></label></div>
         <label>What are you thinking?<textarea name="msg"></textarea></label>
         <button class="btn" type="submit" style="justify-self:start">Request a quote</button>
@@ -172,6 +173,6 @@
 <div class="sheet" id="opt" role="dialog" aria-modal="true" aria-labelledby="optTitle" aria-hidden="true"></div>
 <button class="btn floatbag" id="floatBag">View order · <span id="floatTot">$0.00</span></button>
 
-<script src="js/live.js?v=23" data-v="23"></script>
+<script src="js/live.js?v=24" data-v="24"></script>
 </body>
 </html>

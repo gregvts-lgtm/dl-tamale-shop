@@ -43,6 +43,7 @@ a{color:inherit}img{display:block;max-width:100%}
 .press .also{text-transform:none;letter-spacing:0;font-size:15px}.press .also a{color:var(--ink)}
 
 .credit{color:var(--gold2);font-weight:600;text-decoration:underline;text-underline-offset:3px}.credit:hover{color:var(--gold)}
+.legal-links .admin{font-size:11px;opacity:.55}.legal-links .admin:hover{opacity:1}
 .item.soldout{cursor:not-allowed}.item.soldout>img,.item.soldout>.ph,.item.soldout .l,.item.soldout>span:first-child{opacity:.45}
 .tag.out.big{font-size:16px;padding:10px 18px;border-radius:999px;margin-top:4px}
 .item .tag.out,.gold .item .tag.out,.tag.out{background:#e10600;color:#fff;font-weight:700;letter-spacing:.02em;box-shadow:0 0 0 1px #ff3b30,0 4px 14px rgba(225,6,0,.35)}
